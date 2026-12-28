@@ -28,7 +28,7 @@ def profiles(records):
 
 
 def predict(days, date):
-    # Shift last week's curve by the typical change in the last three daily means.
+    # Compare each recent day with the same weekday a week earlier.
     prior = lambda lag: days[date - timedelta(days=lag)]
     weekly = prior(7)
     drift = median(mean(prior(i)) - mean(prior(i + 7)) for i in (1, 2, 3))
@@ -44,9 +44,9 @@ def evaluate(days):
         actual = days[date]
         scores = []
         for curve in curves:
-            mae = mean(abs(a - f) for a, f in zip(actual, curve))
+            mae = mean(abs(a - f) for a, f in zip(actual, curve, strict=True))
             peak = abs(max(actual) - max(curve))
-            shortfall = sum(max(a - f, 0) for a, f in zip(actual, curve)) / 4
+            shortfall = sum(max(a - f, 0) for a, f in zip(actual, curve, strict=True)) / 4
             scores.append((mae, peak, shortfall))
         yield date, scores
 
@@ -73,7 +73,7 @@ def report(days):
     first, last = runs[0][0], runs[-1][0]
     print(f"{first} to {last}, {len(runs)} scored days, {len(days)} complete profiles")
     for idx, name in enumerate(("weekly", "drift")):
-        metrics = zip(*(scores[idx] for _, scores in runs))
+        metrics = zip(*(scores[idx] for _, scores in runs), strict=True)
         print(name, *(f"{mean(column):.2f}" for column in metrics))
     deltas = [adjusted[0] - weekly[0] for _, (weekly, adjusted) in runs]
     print("Days improved:", sum(x < 0 for x in deltas))
